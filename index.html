@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Max 9,999</title>
+<meta name="claude:search" content="A satisfying physics toy and game. Two steel pistons slam together inside a glowing ring, and every ball they catch splits into three, from 1 ball up to 9,999, until the ring overloads and bursts. Watch it run by itself, or switch to Tap mode, chain combos, catch gold balls, dodge bombs and ice, and break the ring in as few slams as possible, then share your score card. You can add your own meme clips, pictures and GIFs, which pop up as you play. Dark screen, glowing coloured balls, big counter.">
+<meta name="description" content="Slam the pistons, split the balls, and fill the ring to 9,999.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Max 9,999">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#000;color:#e8eaf2;font:500 16px/1.3 Inter,system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#bar{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:8px;padding:0 12px}
+button{white-space:nowrap;font:600 15px/1 Inter,system-ui,sans-serif;color:#aab0c0;background:#12141c;border:1px solid #282c3a;border-radius:10px;height:44px;padding:0 16px;cursor:pointer}
+button:hover{color:#fff;border-color:#4a5168}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{color:#0a0c12;background:#e8eaf2;border-color:#e8eaf2}
+@media(max-width:480px){#bar{gap:6px;padding:0 8px}#bar button{padding:0 7px;font-size:13px}}
+@media(max-width:379px){#bar{gap:4px;padding:0 4px}#bar button{padding:0 5px;font-size:12px}}
+#hint{position:fixed;left:0;right:0;bottom:66px;text-align:center;color:#8a90a2;font-size:15px;pointer-events:none}
+#clip{position:fixed;z-index:1;pointer-events:none;border:4px solid #fff;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 10px 40px rgba(0,0,0,.6);transition:opacity .18s}
+#clip>*{display:block;width:100%;height:100%;object-fit:cover}
+#clip.pop{animation:pop .3s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pop{from{transform:scale(.3) rotate(-8deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){#clip.pop{animation:none}}
+#memes{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);padding:18px;border-radius:18px;background:#10121a;border:1px solid #2b3040;color:#e8eaf2}
+#memes::backdrop{background:rgba(0,0,0,.65)}
+#memes h2{margin:0;font-size:22px} #memes p{margin:4px 0 6px;color:#aab0c0;font-size:15px}
+.row{padding:12px 0;border-top:1px solid #232735}
+.row header{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+.add{position:relative;flex:none;display:grid;place-items:center;height:44px;padding:0 16px;border-radius:10px;background:#1b1f2b;border:1px solid #33394a;font-size:15px;cursor:pointer}
+.add:hover{border-color:#5a627c} .add input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0} .add:focus-within{outline:2px solid #fff;outline-offset:2px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px} .thumbs:not(:empty){margin-top:10px}
+.thumb{position:relative;width:88px;height:64px;padding:0;overflow:hidden;background:#000}
+.thumb>:first-child{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.thumb b{position:absolute;right:3px;top:3px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;font-size:15px}
+#memes footer{display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid #232735} #memenote{flex:1;color:#ffb0b8;font-size:14px}
+[hidden]{display:none!important}
+#result{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.6)}
+#panel{width:min(380px,100%);max-height:100%;overflow:auto;padding:18px;border-radius:18px;background:#10121a;border:1px solid #2b3040;text-align:center}
+#panel img{display:block;margin:0 auto 14px;width:auto;max-width:100%;height:min(46vh,400px);border-radius:10px;background:#000}
+#panel h2{margin:0;font-size:26px;line-height:1.15}
+#panel p{margin:6px 0 14px;color:#aab0c0}
+#panel div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#replay{grid-column:1/-1;color:#0a0c12;background:#ffd43b;border-color:#ffd43b}
+#replay:hover{color:#000}
+</style>
+</head>
+<body>
+<canvas id="back"></canvas><canvas id="balls"></canvas><canvas id="front"></canvas>
+<div id="hint" aria-live="off"></div>
+<div id="result" role="dialog" aria-modal="true" aria-labelledby="score" hidden><section id="panel">
+  <img id="card" alt="Your score card">
+  <h2 id="score"></h2><p id="best"></p>
+  <div><button id="replay">Play again</button><button id="share">Share</button><button id="copy">Copy challenge</button></div>
+</section></div>
+<div id="clip" hidden></div>
+<dialog id="memes" aria-labelledby="memehead"><h2 id="memehead">Your memes</h2>
+  <p>Add video clips, pictures or GIFs. They pop up at that moment, with their sound. They stay in this browser.</p>
+  <div id="rows"></div>
+  <footer><span id="memenote" role="status"></span><button id="memesdone">Done</button></footer>
+</dialog>
+<div id="bar">
+  <button id="auto" aria-pressed="true">Auto</button>
+  <button id="tap" aria-pressed="false">Tap mode</button>
+  <button id="sound" aria-pressed="true">Sound</button>
+  <button id="again">Restart</button>
+  <button id="memebtn">Memes</button>
+  <button id="install" hidden>Install</button>
+</div>
+<script>
+// ---------- Settings (units: the ring has a radius of 450) ----------
+const MAX = 9999, R0 = 450;
+const PW = 56, PH = 300;             // piston width and height
+const REST = 358, CLOSED = 10;       // inner face distance from the centre
+const PERIOD = 1.121, OPEN_END = .47, CLOSE_AT = .72;
+const PALETTE = ['#2388ff','#00dda0','#ffdc12','#ff7a1c','#ff2f73','#9a52ff','#1fc4ee','#8fd61f','#ff4a35','#3f6cff','#13b8a0','#ffa51c','#ff5fae'];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
+const smooth = (a,b,v) => { v = clamp((v-a)/(b-a),0,1); return v*v*(3-2*v); };
+const rnd = (a,b) => a+Math.random()*(b-a);
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16)/255);
+const COL = PALETTE.map(rgb);
+const mix = (a,b,t) => a.map((v,i) => v+(b[i]-v)*t);
+const css = (c,a=1) => `rgba(${c.map(v=>Math.round(v*255)).join()},${a})`;
+
+// ---------- Balls ----------
+const F = () => new Float32Array(MAX+1);
+const X=F(), Y=F(), VX=F(), VY=F(), RAD=F();
+const GEN = new Uint8Array(MAX+1), BORN = new Int32Array(MAX+1);
+const BASE = Array.from({length:40}, (_,g) => Math.max(3.9, 16*Math.pow(.865,g)));
+let N, R, phase, pt, ct, slams, misses, closing, closeT, closeDur, closePow, from, off, offV, budget, slamGain;
+let mode = 'auto', want = false, shake = 0, flash = 0, heat = 0, pop = 0, swell = 0;
+let rings = [], bolts = [], shards = [], tumble = [], flare = null;
+
+// ---------- Score, combos and reactions ----------
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{ try { return localStorage.getItem('max9999-'+k)??d; } catch { return d; } };
+const save=(k,v)=>{ try { localStorage.setItem('max9999-'+k,v); } catch {} };
+let combo=0, topCombo=0, quota=0, over=false, best=+load('best',0), bestTime=+load('time',999), run=0, badge=0, mile=0, beat=0;
+let lastSay=-9, clock=0, cardBlob=null, cardURL='', cardMade=false, clean=false;
+const mult=()=>mode==='tap'&&!early?clamp(combo,1,4):1;     // x1 to x4: each caught ball splits into 3, 4, 5 or 6
+
+// Timing: after a slam the balls are blown out of the middle, then drift back. The plates glow
+// green once enough of them are between the plates. Slam before that and the hit is weak.
+let ready=false, early=false, glow=0, danger='';
+const GREEN=[.2,1,.52], HOT=[1,.2,.2], COLD=[.4,.82,1]; let plate=GREEN;
+const patience=()=>N<30?4.5:2.4;                   // seconds before an unused combo runs out
+function watch(dt){
+  if (mode!=='tap' || phase!=='run' || over){ ready=false; danger=''; glow=0; return; }
+  if (!closing){
+    const L=cold>0?.42:.2, inside=specials.filter(o=>o.kind!=='gold' && Math.abs(o.y+o.vy*L)<PH/2+12);
+    danger=inside.some(o=>o.kind==='bomb')?'bomb':inside.length?'ice':'';
+    let n=0; for (let i=0;i<N;i++) if (Math.abs(Y[i]+VY[i]*L)<145 && Math.abs(X[i]+VX[i]*L)<330) n++;
+    ready = N>=MAX || ct>.3 && n>=Math.max(1,N*(N<12?.01:.3)*(ready?.9:1));
+    if (combo>1 && N<MAX && ct>patience()){ combo=0; say('slow'); hint(); }
+  }
+  glow+=((ready||danger?1:0)-glow)*Math.min(1,dt*22);
+  plate=mix(plate,danger==='bomb'?HOT:danger?COLD:GREEN,Math.min(1,dt*18));
+}
+
+const MILES=[100,1000,3000,6500,8800,MAX];   // ball counts that also bring up a 'great slam' meme
+function say(what){ lastSay=clock; clip(what); }   // shows one of the player's own memes, if there is one for this moment
+function react(got){
+  const good=slamGain>0 && !got.bomb && (!early || got.gold);
+  if (mode==='tap'){
+    early=false; const was=mult();
+    combo = good ? combo+1 : 0; topCombo=Math.max(topCombo,combo);
+    if (mult()>was){ badge=1; sfx.combo(mult()); }
+  }
+  buzz(got.bomb?[120,40,120]:slamGain?14+Math.round(20*N/MAX):6);
+  if (got.bomb) return say('bomb');
+  if (got.gold) return say('gold');
+  if (near==='gold') return say('goldgone');
+  if (got.ice) return say('ice');
+  if (near==='bomb') return say('dodge');
+  if (!slamGain){ sfx.miss(); say(near?'near':'miss'); return; }
+  let m=false; while (mile<MILES.length && N>=MILES[mile]){ mile++; m=true; }
+  if (m) say('good');
+  else if (!good){ if (mode==='tap') say('weak'); }
+  else if (clock-lastSay>2.6 && slamGain>2 && Math.random()<.6) say('good');
+}
+const buzz=p=>{ try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p); } catch {} };
+
+function start(){
+  over=false; $('result').hidden=true;
+  N = 1; X[0]=-150; Y[0]=20; const a = rnd(-2.4,-1.9);
+  VX[0]=Math.cos(a)*760; VY[0]=Math.sin(a)*760; RAD[0]=BASE[0]; GEN[0]=0; BORN[0]=-1;
+  begin();
+}
+function begin(){
+  aimed=false; target=null;
+  R = R0; phase='run'; pt=0; ct=PERIOD-.64; slams=0; misses=0; closing=false; want=false;
+  off=REST; offV=0; budget=0; slamGain=0; swell=0; heat=0; flare=null;
+  specials=[]; sparks=[]; bag=[]; spawnIn=.6; cold=frost=slow=0; near=''; openDur=OPEN_END-.05;
+  ready=early=false; run=0; combo=topCombo=mile=0; badge=0; beat=0; cardMade=false;
+  rings=[]; bolts=[]; shards=[]; tumble=[]; hint();
+}
+
+// ---------- Collision grid ----------
+const GMAX = 160*160;
+const head = new Int32Array(GMAX+1), cellOf = new Int32Array(MAX+1), order = new Int32Array(MAX+1);
+
+let sorted=0;   // how many balls the last sort covered
+// The balls are copied into tight lists in grid order, solved there, then copied back: about 40% faster than reaching for each one.
+const QX=new Float64Array(MAX+1), QY=new Float64Array(MAX+1), QVX=new Float64Array(MAX+1), QVY=new Float64Array(MAX+1), QR=new Float64Array(MAX+1), QM=new Float64Array(MAX+1);
+function collide(dense){
+  let rm = 0; for (let i=0;i<N;i++) if (RAD[i]>rm) rm=RAD[i];
+  const half = R+20, cell = Math.max(rm*2, half*2/158), inv = 1/cell, W = Math.ceil(half*2*inv)+1, cells = W*W, n=N, top=W-1;
+  head.fill(0,0,cells+1);
+  for (let i=0;i<n;i++){
+    let cx=(X[i]+half)*inv|0, cy=(Y[i]+half)*inv|0; cx=cx<0?0:cx>top?top:cx; cy=cy<0?0:cy>top?top:cy;
+    head[cellOf[i]=cy*W+cx]++;
+  }
+  let s=0; for (let c=0;c<cells;c++){ s+=head[c]; head[c]=s; } head[cells]=s;
+  for (let i=n-1;i>=0;i--) order[--head[cellOf[i]]]=i;
+  sorted=n;
+  for (let a=0;a<n;a++){ const i=order[a], r=RAD[i]; QX[a]=X[i]; QY[a]=Y[i]; QVX[a]=VX[i]; QVY[a]=VY[i]; QR[a]=r; QM[a]=r*r; }
+  const e=.96-.76*dense, x=QX, y=QY, vx=QVX, vy=QVY, rad=QR, m=QM;
+  for (let c=0;c<cells;c++){
+    const a0=head[c], a1=head[c+1]; if (a0===a1) continue;
+    // this cell and the next one along, then three below
+    const col=c%W, last=c+W>=cells, e1=col<top?head[c+2]:a1, b0=last?0:head[c+W-(col?1:0)], b1=last?0:head[c+W+(col<top?2:1)];
+    for (let a=a0;a<a1;a++){
+      let xa=x[a], ya=y[a], ua=vx[a], va=vy[a]; const ra=rad[a], ma=m[a];
+      for (let b=a+1, end=e1, below=b1>b0;;b++){
+        if (b>=end){ if (!below) break; below=false; b=b0; end=b1; }
+        const dx=x[b]-xa, dy=y[b]-ya, rr=ra+rad[b], d2=dx*dx+dy*dy;
+        if (d2>=rr*rr || d2<1e-9) continue;
+        const d=Math.sqrt(d2), q1=1/d, nx=dx*q1, ny=dy*q1, pen=rr-d, wi=m[b]/(ma+m[b]), wj=1-wi, p=pen*.9, pi=p*wi, pj=p*wj;
+        xa-=nx*pi; ya-=ny*pi; x[b]+=nx*pj; y[b]+=ny*pj;
+        const vn=(vx[b]-ua)*nx+(vy[b]-va)*ny, push=pen*70, g1=dense*(push<620?push:620), g0=-e*vn, goal=g0>g1?g0:g1;
+        if (vn<goal){ const q=goal-vn, qi=q*wi, qj=q*wj; ua-=nx*qi; va-=ny*qi; vx[b]+=nx*qj; vy[b]+=ny*qj; }
+      }
+      x[a]=xa; y[a]=ya; vx[a]=ua; vy[a]=va;
+    }
+  }
+  for (let a=0;a<n;a++){ const i=order[a]; X[i]=x[a]; Y[i]=y[a]; VX[i]=vx[a]; VY[i]=vy[a]; }
+}
+
+// ---------- One physics step ----------
+let hits = 0;
+function step(dt){
+  stepSpecials(dt); movePistons(dt);
+  const dense = smooth(300,6000,N), cruise = 760-400*dense, pull = 500*smooth(200,1200,N)*(1-smooth(2500,6500,N))*dt/R;
+  for (let i=0;i<N;i++){
+    const s=Math.sqrt(VX[i]*VX[i]+VY[i]*VY[i])||1;
+    let k = s>cruise ? 1-dt*(2.4+2.6*dense) : 1+dt*(1.6-1.6*dense);
+    if (s*k>2200) k=2200/s;
+    VX[i]=VX[i]*k-X[i]*pull; VY[i]=VY[i]*k-Y[i]*pull; X[i]+=VX[i]*dt; Y[i]+=VY[i]*dt;
+  }
+  if (closing) crush();
+  collide(dense);
+  const ew=1-.75*dense, hw=PW/2, hh=PH/2;
+  for (let i=0;i<N;i++){
+    const r=RAD[i];
+    for (let s=-1;s<2;s+=2){                       // the two pistons
+      const cx=s*(off+hw), rx=X[i]-cx, ry=Y[i];
+      if (rx>hw+r||rx<-hw-r||ry>hh+r||ry<-hh-r) continue;
+      const qx=clamp(rx,-hw,hw), qy=clamp(ry,-hh,hh);
+      let nx=rx-qx, ny=ry-qy, pen; const d=Math.sqrt(nx*nx+ny*ny);
+      if (d>0){ if (d>=r) continue; nx/=d; ny/=d; pen=r-d; }
+      else {
+        const ax=hw-Math.abs(rx), ay=hh-Math.abs(ry);
+        if (ax<ay){ nx=Math.sign(rx)||-s; ny=0; pen=ax+r; } else { nx=0; ny=Math.sign(ry)||1; pen=ay+r; }
+      }
+      X[i]+=nx*pen; Y[i]+=ny*pen;
+      const pv=s*offV, vn=(VX[i]-pv)*nx+VY[i]*ny;
+      if (vn<0){ const e=Math.abs(offV)>50?.15:ew, q=-(1+e)*vn; VX[i]+=nx*q; VY[i]+=ny*q; hits++; }
+    }
+    const d=Math.sqrt(X[i]*X[i]+Y[i]*Y[i]), lim=R-r-2;        // the ring
+    if (d>lim){
+      const nx=X[i]/d, ny=Y[i]/d; X[i]=nx*lim; Y[i]=ny*lim;
+      const vn=VX[i]*nx+VY[i]*ny;
+      if (vn>0){ VX[i]-=(1+ew)*vn*nx; VY[i]-=(1+ew)*vn*ny; if (vn>120) hits++; }
+    }
+  }
+}
+
+function movePistons(dt){
+  const old=off;
+  if (closing){
+    closeT+=dt; const u=Math.min(1,closeT/closeDur);
+    off=from+(CLOSED-from)*Math.pow(u,closePow);
+    if (u>=1){ if (phase==='finale') freeze(); else { crush(); slam(); } }
+  } else {
+    ct+=dt;
+    const u=clamp((ct-.05)/openDur,0,1);
+    off=CLOSED+(REST-CLOSED)*(1-Math.pow(1-u,2.5));
+    if (phase==='run') nextMove();
+  }
+  offV = dt ? (off-old)/dt : 0;
+}
+function nextMove(){
+  if (N>=MAX){
+    if (mode==='auto' ? ct>2.1 : (want && ct>OPEN_END)){ phase='finale'; close(1.15,1.5); sfx.riser(); }
+  } else if (mode==='auto' ? ct>=CLOSE_AT : (want && ct>.3)) {
+    if (mode==='auto') close((PERIOD-CLOSE_AT)*(cold>0?1.7:1),2.6); else close(cold>0?.5:.24,2);
+  } else if (mode==='auto' && (slams<3 || misses>=3 && N<20) && ct>OPEN_END+.02 && !aimed) aim();
+}
+let aimed=false;
+function aim(){   // the first three slams just miss; after that, send one ball through the middle at slam time
+  aimed=true; let best=0, bd=1e9;
+  for (let i=0;i<N;i++){ const d=Math.abs(X[i]); if (d<bd){bd=d;best=i;} }
+  const t=PERIOD-ct, ty=slams<3?(Y[best]>0?1:-1)*rnd(190,228):clamp(Y[best]*.2,-90,90);
+  VX[best]=-X[best]/t; VY[best]=clamp((ty-Y[best])/t,-1100,1100);
+  target=slams<3?{i:best,y:ty}:null;
+}
+let target=null;
+function steer(){   // hold the opening near misses on course until the plates meet
+  const t=closing?closeDur-closeT:PERIOD-ct;
+  if (mode!=='auto' || slams>2 || !aimed || t<.02) { if (!aimed||mode!=='auto') target=null; return; }
+  if (target){ VX[target.i]=-X[target.i]/t; VY[target.i]=(target.y-Y[target.i])/t; }
+}
+function close(dur,pow){ closing=true; closeT=0; closeDur=dur; closePow=pow; from=off; want=false; slamGain=0; near='';
+  early=mode==='tap'&&phase==='run'&&!ready;
+  quota=budget=Math.ceil((N<60?N:Math.min(N*.4,780))*(early?.35:1)); room=1560+400*(mult()-1); }
+let room=0;   // most new balls one slam may add
+
+// Every ball caught between the plates becomes three smaller ones.
+function crush(){
+  const wide=62*smooth(150,2600,N), n=N, hot=N>900;
+  for (let i=0;i<n && budget>0 && room>0;i++){
+    if (BORN[i]===slams || Math.abs(Y[i])>PH/2+4 || Math.abs(X[i])>off+4) continue;
+    if (off>Math.max(RAD[i]+1.5,CLOSED+2,wide)) continue;
+    const kids=Math.min(mult()+2,MAX-N+1); if (kids<2) break;
+    budget--; slamGain++; room-=kids-1;
+    const g=Math.min(GEN[i]+1,39), x=X[i], y=Y[i], r=Math.min(BASE[g],RAD[i]);
+    if (rings.length<14) rings.push({x,y,t:0,c:COL[g%COL.length]});
+    for (let k=0;k<kids;k++){
+      const j=k?N++:i, dir=(y+rnd(-150,150)>0?1:-1), up=n<4?(k%2?-1:k?1:dir):dir;
+      X[j]=x*.6+rnd(-2,2); Y[j]=y+(k-(kids-1)/2)*r*1.1; RAD[j]=r*.8; GEN[j]=g; BORN[j]=slams;
+      VX[j]=rnd(-90,90); VY[j]=up*rnd(hot?700:950,hot?1500:2000);
+    }
+    flare={c:COL[g%COL.length],t:0,p:Math.min(1,.45+slamGain/40)};
+  }
+}
+function slam(){
+  closing=false; ct=0; slams++; aimed=false; pop=slamGain?1:pop;
+  if (!slamGain) misses++;
+  shake=Math.min(1,.25+N/9000);
+  const got=catchSpecials(); openDur=(OPEN_END-.05)*(cold>0?1.5:1); slow=Math.min(slow,.4);
+  sfx.slam(slamGain); react(got); hint();
+}
+
+// ---------- Special balls: gold splits big, a bomb destroys balls, ice slows the pistons ----------
+const SR=34, SPARK={gold:[1,.8,.2],bomb:[1,.5,.15],ice:[.6,.9,1]};
+let specials=[], sparks=[], bag=[], spawnIn=0, cold=0, frost=0, openDur=OPEN_END-.05;
+function spawnSpecial(){
+  if (!bag.length) bag=slams<5?['gold','bomb','ice']:['gold','bomb','ice','gold','bomb'].sort(()=>Math.random()-.5);
+  const kind=bag.shift(); if (specials.some(o=>o.kind===kind)) return;
+  const up=Math.random()<.5?-1:1, a=rnd(.5,1.1)*(Math.random()<.5?1:-1), v=rnd(300,390);
+  specials.push({kind,x:rnd(-150,150),y:up*rnd(255,330),vx:Math.sin(a)*v,vy:-up*Math.cos(a)*v,t:0,life:mode==='tap'?6.5:8,spin:0});
+  sfx.spawn(kind);
+}
+function stepSpecials(dt){
+  for (const o of specials){
+    o.t+=dt; o.spin+=dt*1.6; o.x+=o.vx*dt; o.y+=o.vy*dt;
+    const sx=Math.sign(o.x)||1, sy=Math.sign(o.y)||1, d=Math.hypot(o.x,o.y), m=R-SR-8;
+    if (Math.abs(o.x)>318){ o.x=sx*318; o.vx=-sx*Math.abs(o.vx); }
+    if (d>m){ const nx=o.x/d, ny=o.y/d, vn=o.vx*nx+o.vy*ny; o.x=nx*m; o.y=ny*m; if (vn>0){ o.vx-=2*vn*nx; o.vy-=2*vn*ny; } }
+    if (Math.abs(o.y)<PH/2+SR && Math.abs(o.x)>off-SR){
+      if (Math.abs(o.y)>PH/2+2){ o.y=sy*(PH/2+SR); o.vy=sy*Math.abs(o.vy); }
+      else { o.x=sx*Math.max(0,off-SR); o.vx=-sx*Math.abs(o.vx); }
+    }
+  }
+  specials=specials.filter(o=>o.t<o.life);
+}
+function catchSpecials(){
+  const got={}; if (N>=MAX) return got;            // the ring is full: nothing can take that away
+  specials=specials.filter(o=>{
+    if (Math.abs(o.y)>PH/2+2) return true;
+    got[o.kind]=true;
+    for (let k=0;k<34;k++){ const a=rnd(0,6.283), v=rnd(200,1300); sparks.push({x:o.x,y:o.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,d:rnd(.25,.7),c:SPARK[o.kind]}); }
+    rings.push({x:0,y:o.y,t:0,c:SPARK[o.kind],g:o.kind==='bomb'?1500:1000,w:9});
+    if (o.kind==='gold') jackpot(o); else if (o.kind==='bomb') explode(o); else { cold=5; sfx.ice(); }
+    return false;
+  });
+  return got;
+}
+function jackpot(o){
+  const add=Math.min(MAX-N,clamp(Math.round(N*.15),9,600)), g=N<200?2:15;
+  for (let k=0;k<add;k++){ const j=N++, up=Math.random()<.5?-1:1;
+    X[j]=rnd(-7,7); Y[j]=o.y+rnd(-70,70); RAD[j]=Math.min(BASE[g],1.4*R/Math.sqrt(N))*.7; GEN[j]=g; BORN[j]=slams-1; VX[j]=rnd(-140,140); VY[j]=up*rnd(700,1900); }
+  slamGain++; pop=1; flare={c:SPARK.gold,t:-.1,p:1}; sfx.gold();
+}
+function explode(o){
+  const most=Math.floor(N*.35); let gone=0;
+  for (let i=0;i<N;i++){
+    const dx=X[i], dy=Y[i]-o.y, d=Math.hypot(dx,dy)||1;
+    if (d<340 && gone<most && Math.random()<.8){ const l=--N; gone++;
+      for (const a of [X,Y,VX,VY,RAD,GEN,BORN]) a[i]=a[l]; i--; }
+    else { const v=1500*Math.max(0,1-d/620); VX[i]+=dx/d*v; VY[i]+=dy/d*v; }
+  }
+  flash=.55; shake=1.6; sfx.bomb();
+}
+
+// ---------- Near misses play in slow motion ----------
+let slow=0, near='', pace=1, zoom=0, fx=0, fy=0, lastSlow=-9;
+function lookForNearMiss(){
+  const left=closeDur-closeT;
+  if (!closing || phase!=='run' || near || left>.13 || left<.015 || clock-lastSlow<1.6) return;
+  const edge=PH/2; let hit=null;
+  for (const o of specials){ const x=o.x+o.vx*left, y=o.y+o.vy*left; if (o.kind!=='ice' && Math.abs(y)>edge+2 && Math.abs(y)<edge+88 && Math.abs(x)<170) hit=[o.kind,x,y]; }
+  if (!hit && N<40){
+    if (specials.some(o=>Math.abs(o.y+o.vy*left)<=edge+2)) return;
+    for (let i=0;i<N;i++){ const x=X[i]+VX[i]*left, y=Y[i]+VY[i]*left, ay=Math.abs(y);
+      if (ay<edge+4 && Math.abs(X[i])<off+12) return;                     // something is being caught
+      if (ay<edge+100 && Math.abs(x)<120) hit=['ball',x,y]; }
+  }
+  if (hit){ [near,fx,fy]=hit; slow=1.6; lastSlow=clock; sfx.slow(); }
+}
+
+// ---------- Overload, burst and rebuild ----------
+function freeze(){ phase='freeze'; pt=0; closing=false; offV=0; sfx.stop(); }
+function burst(){
+  phase='burst'; pt=0; flash=1; shake=2.2; sfx.boom(); say('burst'); buzz([260,50,160,40,90]);
+  for (let i=0;i<N;i++){
+    const d=Math.hypot(X[i],Y[i])||1, s=(1150+d*2.3)*rnd(.6,1.5), a=Math.atan2(Y[i],X[i])+rnd(-.35,.35);
+    VX[i]=Math.cos(a)*s; VY[i]=Math.sin(a)*s;
+  }
+  X[0]=Y[0]=VX[0]=VY[0]=0; GEN[0]=0;
+  for (let k=0;k<30;k++){ const a=k/30*Math.PI*2+rnd(-.08,.08), s=rnd(700,1700);
+    shards.push({x:Math.cos(a)*R,y:Math.sin(a)*R,a:a+Math.PI/2,w:rnd(-7,7),vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:rnd(30,95)}); }
+  tumble=[-1,1].map(s=>({s,x:s*(off+PW/2),y:0,a:0,vx:s*rnd(620,760),vy:rnd(-160,160),w:s*rnd(1.6,2.6)}));
+}
+function burstStep(dt){
+  const k=1-dt*.9;
+  for (let i=1;i<N;i++){ X[i]+=VX[i]*dt; Y[i]+=VY[i]*dt; VX[i]*=k; VY[i]*=k; }
+  for (const o of [...shards,...tumble]){ o.x+=o.vx*dt; o.y+=o.vy*dt; o.a+=o.w*dt; }
+  if (pt>1.1){ X[0]-=150*dt; Y[0]+=20*dt; }
+  RAD[0]+=(BASE[0]-RAD[0])*.1;
+  if (mode==='tap' && !cardMade && pt>.1){ cardMade=true; makeCard(); }
+  if (mode==='tap' && !over && pt>1.6) finish();
+  if (pt>2.35){
+    N=1; const a=rnd(-2.4,-1.9); VX[0]=Math.cos(a)*760; VY[0]=Math.sin(a)*760; BORN[0]=-1; begin();
+  }
+}
+
+function sizes(){   // shrink everything just enough that the crowd still fits
+  const cap=1.55*R*Math.sqrt(.8/N); let sum=0;
+  for (let i=0;i<N;i++){ const b=Math.min(BASE[GEN[i]],cap); sum+=b*b; }
+  const s=Math.min(1,Math.sqrt(.815*(R*R-11000)/sum));
+  for (let i=0;i<N;i++) RAD[i]+=(Math.min(BASE[GEN[i]],cap)*s-RAD[i])*.16;
+}
+
+// Keep neighbours next to each other in memory; much faster with thousands of balls.
+const spareF=F(), spareG=new Uint8Array(MAX+1), spareB=new Int32Array(MAX+1);
+function tidy(){
+  for (const [a,t] of [[X,spareF],[Y,spareF],[VX,spareF],[VY,spareF],[RAD,spareF],[GEN,spareG],[BORN,spareB]]){
+    for (let i=0;i<N;i++) t[i]=a[order[i]];
+    a.set(t.subarray(0,N));
+  }
+}
+let cost=4, tick=0;   // cost: recent milliseconds of physics per frame; a slow computer gets fewer steps
+function update(real){
+  slow=Math.max(0,slow-real); pace+=((slow>0?.15:1)-pace)*Math.min(1,real*(slow>0?30:9)); zoom+=((slow>0?1:0)-zoom)*Math.min(1,real*8);
+  const dt=real*pace;
+  pt+=dt; clock+=real; hits=0; badge*=Math.exp(-dt*6);
+  shake*=Math.exp(-dt*9); flash*=Math.exp(-dt*4.2); pop*=Math.exp(-dt*9);
+  for (const o of rings) o.t+=dt; rings=rings.filter(o=>o.t<.4);
+  for (const o of sparks){ o.t+=dt; o.x+=o.vx*dt; o.y+=o.vy*dt; o.vx*=1-dt*2.5; o.vy*=1-dt*2.5; } sparks=sparks.filter(o=>o.t<o.d);
+  cold=Math.max(0,cold-dt); frost+=((cold>0?1:0)-frost)*Math.min(1,dt*9);
+  if (flare && (flare.t+=dt)>.22) flare=null;
+  if (phase==='freeze'){ if (pt>.36) burst(); return; }
+  if (phase==='burst'){ burstStep(dt); return; }
+  const full=N>=MAX;
+  heat+=((N/MAX)-heat)*Math.min(1,dt*5);
+  if (full && mode==='auto' || phase==='finale') swell=Math.min(1,swell+dt*(phase==='finale'?.55:.17));
+  R=R0*(1+.035*smooth(.55,1,heat)+.075*swell);
+  sizes();
+  const t0=performance.now(), max=cost>6&&!closing&&ct>.12?1:N>4000||cost>5?2:cost>2.5?3:5, n=clamp(Math.ceil(dt*240),1,max);
+  for (let i=0;i<n && (phase==='run'||phase==='finale');i++) step(dt/n);
+  if (N>400 && sorted===N && (N<4000 || !(++tick&3))) tidy();
+  cost+=(performance.now()-t0-cost)*.1;
+  if (full) specials=[];
+  else if (phase==='run' && !over && slams>=(mode==='tap'?2:6) && N>=7 && specials.length<2 && (spawnIn-=dt)<=0){ spawnSpecial(); spawnIn=mode==='tap'?rnd(2,3.4):rnd(3.6,5.6); }
+  steer(); lookForNearMiss();
+  run+=dt; watch(dt); sfx.crowd(hits);
+  if (N>6500 && (beat-=dt)<=0){ const p=clamp((N-6500)/(MAX-6500)*.6+swell*.5,0,1); beat=.95-.55*p; sfx.beat(p); }
+  if (full) shake=Math.max(shake,.1+swell*.55);
+  if (heat>.6 && Math.random()<dt*60*.8){
+    const many=Math.ceil((heat-.55)*6+swell*7);
+    for (let k=0;k<many;k++) bolts.push(bolt());
+  }
+  for (const b of bolts) b.t+=dt; bolts=bolts.filter(b=>b.t<b.d);
+}
+function bolt(){
+  let a=rnd(0,6.283), r=R; const p=[];
+  for (let k=0,n=3+Math.random()*4|0;k<n;k++){ p.push([Math.cos(a)*r,Math.sin(a)*r]); a+=rnd(-.02,.045); r=R+rnd(-13,16); }
+  return {p,t:0,d:rnd(.05,.2)};
+}
+
+// ---------- Drawing ----------
+const back=document.getElementById('back'), glc=document.getElementById('balls'), front=document.getElementById('front');
+const b=back.getContext('2d'), f=front.getContext('2d');
+const gl=glc.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:true});
+let W,H,S,OX,OY,D;
+// Big outlined or glowing text is slow to draw, so each one is drawn once, kept as a picture, and only moved after that.
+const stamps=new Map(); let SHARP=1;
+function stamp(slot,text,o){          // o: size, weight, fill, line, blur, glow. One picture is kept per slot
+  const key=text+o.fill+(o.blur||0); let p=stamps.get(slot);
+  if (p?.key!==key){
+    const c=p?.c||document.createElement('canvas'), x=c.getContext('2d'), font=`${o.weight||900} ${o.size}px Inter,system-ui,sans-serif`;
+    x.font=font; const w=x.measureText(text).width, pad=(o.line||0)+(o.blur||0)*1.6+4, W=w+pad*2, H=o.size*1.6+pad*2;
+    c.width=Math.ceil(W*SHARP); c.height=Math.ceil(H*SHARP); x.setTransform(SHARP,0,0,SHARP,0,0);
+    x.font=font; x.textAlign='center'; x.textBaseline=o.base||'middle'; x.lineJoin='round'; x.fillStyle=o.fill;
+    if (o.line){ x.lineWidth=o.line; x.strokeStyle='#000'; x.strokeText(text,W/2,H/2); }
+    if (o.blur){ x.shadowColor=o.glow; x.shadowBlur=o.blur*SHARP; }
+    x.fillText(text,W/2,H/2); stamps.set(slot,p={key,c,w,W:c.width/SHARP,H:c.height/SHARP,x:W/2,y:H/2});
+  }
+  return p;
+}
+const press=(p,y=0)=>f.drawImage(p.c,-p.x,y-p.y,p.W,p.H);
+document.fonts?.addEventListener?.('loadingdone',()=>stamps.clear());
+function resize(){
+  D=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+  for (const c of [back,glc,front]){ c.width=W*D; c.height=H*D; }
+  S=Math.min(W/1080,(H-96)/1330)*D; OX=W*D/2; OY=((H-84)*D-1330*S)/2+830*S;   // ring centre
+  SHARP=S*1.2; stamps.clear();
+}
+addEventListener('resize',resize); resize();
+
+let prog,U={},buf; const inst=new Float32Array((MAX+1)*8);
+if (gl) initGL(); else document.getElementById('hint').textContent='This game needs WebGL 2. Please open it in an up-to-date browser.';
+function initGL(){
+  const vs=`#version 300 es
+  layout(location=0) in vec2 c; layout(location=1) in vec4 m; layout(location=2) in vec4 k;
+  uniform vec2 view,origin; uniform float scale,glow; out vec2 q; flat out float r,h; flat out vec3 col; flat out vec2 dir;
+  void main(){ float s=length(m.zw); dir=s>1.?m.zw/s:vec2(1,0); r=k.x; h=min(s*.011,r*3.2)*.5; col=k.yzw;
+    float g=glow>0.?r*4.5:r+1.5/scale; q=c*vec2(h+g,g);
+    vec2 p=origin+scale*(m.xy+dir*q.x+vec2(-dir.y,dir.x)*q.y);
+    gl_Position=vec4(p.x/view.x*2.-1.,1.-p.y/view.y*2.,0,1); }`;
+  const fs=`#version 300 es
+  precision highp float; in vec2 q; flat in float r,h; flat in vec3 col; flat in vec2 dir;
+  uniform float scale,glow,dim; out vec4 o;
+  void main(){ vec2 e=vec2(sign(q.x)*max(abs(q.x)-h,0.),q.y); float d=length(e);
+    if(glow>0.){ float a=exp(-d*d/(r*r*2.6))*glow*smoothstep(r*4.5,r*2.5,d); o=vec4(col*a*dim,0); return; }
+    float px=.8/scale, a=smoothstep(r+px,r-px,d); if(a<=0.) discard;
+    vec2 n=(dir*e.x+vec2(-dir.y,dir.x)*e.y)/r; float z=sqrt(max(0.,1.-dot(n,n)));
+    float l=dot(vec3(n,z),normalize(vec3(-.5,-.65,.75)));
+    vec3 c=col*(.42+.72*max(l,0.))+vec3(.75)*pow(max(l,0.),18.);
+    a*=mix(1.,.62,clamp(h/(r*1.6),0.,1.)); o=vec4(min(c,1.)*a*dim,a); }`;
+  prog=gl.createProgram();
+  for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+    const sh=gl.createShader(t); gl.shaderSource(sh,s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh));
+    gl.attachShader(prog,sh);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  for (const n of ['view','origin','scale','glow','dim']) U[n]=gl.getUniformLocation(prog,n);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,inst.byteLength,gl.DYNAMIC_DRAW);
+  for (const [i,o] of [[1,0],[2,16]]){ gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,o); gl.vertexAttribDivisor(i,1); }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+}
+function put(k,x,y,vx,vy,r,c){ k*=8; inst[k]=x;inst[k+1]=y;inst[k+2]=vx;inst[k+3]=vy;inst[k+4]=r;inst[k+5]=c[0];inst[k+6]=c[1];inst[k+7]=c[2]; }
+function drawBalls(ox,oy){
+  if (!gl) return;
+  const boom=phase==='burst', froze=phase==='freeze';
+  for (let i=0;i<N;i++) put(i,X[i],Y[i],froze?0:VX[i],froze?0:VY[i],RAD[i],COL[GEN[i]%COL.length]);
+  if (boom||froze) put(0,froze?0:X[0],froze?0:Y[0],0,0,froze?14:RAD[0],mix([1,1,1],COL[0],boom?smooth(.9,1.5,pt):0));
+  gl.viewport(0,0,glc.width,glc.height); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform2f(U.view,glc.width,glc.height); gl.uniform2f(U.origin,ox,oy); gl.uniform1f(U.scale,S);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,inst,0,N*8);
+  gl.uniform1f(U.dim,froze?.3:boom?1-smooth(1.5,2.3,pt):1);
+  gl.uniform1f(U.glow,0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,N);
+  if (boom||froze){ gl.uniform1f(U.dim,1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,1); gl.uniform1f(U.glow,.8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,1); }
+  else { const g=.5*(1-smooth(150,1300,N)); if (g>0){ gl.uniform1f(U.glow,g); gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,N); } }
+}
+
+const WHITE=[1,1,1], YEL=[1,.8,.25], ORA=[1,.55,.16], RED=[1,.2,.11];
+const heatCol=h=> h<.55?WHITE : h<.75?mix(WHITE,YEL,(h-.55)/.2) : h<.9?mix(YEL,ORA,(h-.75)/.15) : mix(ORA,RED,clamp((h-.9)/.1,0,1));
+
+function piston(c,x,y,rot,s,alpha,lit){
+  c.save(); c.translate(x,y); c.rotate(rot); c.globalAlpha=alpha;
+  const w=PW/2,h=PH/2;
+  c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); c.roundRect(-w-4,-h+4,PW+8,PH+8,10); c.fill();
+  let g=c.createLinearGradient(0,-h,0,h); g.addColorStop(0,'#a9adba'); g.addColorStop(.45,'#8d909d'); g.addColorStop(1,'#676a75');
+  c.fillStyle=g; c.beginPath(); c.roundRect(-w,-h,PW,PH,7); c.fill();
+  g=c.createLinearGradient(-w*-s,0,w*-s,0); g.addColorStop(0,'rgba(20,22,32,.45)'); g.addColorStop(.35,'rgba(20,22,32,0)'); g.addColorStop(1,'rgba(255,255,255,.12)');
+  c.fillStyle=g; c.fill();
+  if (frost>.01){ c.fillStyle=`rgba(175,228,255,${.62*frost})`; c.beginPath(); c.roundRect(-w,-h,PW,PH,7); c.fill();
+    c.fillStyle=`rgba(255,255,255,${.85*frost})`; for (let k=0;k<7;k++){ const x=-w+4+k*8, l=16+(k*37%23); c.beginPath(); c.moveTo(x-4,-h); c.lineTo(x+4,-h); c.lineTo(x,-h+l); c.fill(); c.beginPath(); c.moveTo(x-4,h); c.lineTo(x+4,h); c.lineTo(x,h-l*.8); c.fill(); } }
+  const ex=s<0?w-6:-w, gr=alpha===1?glow:0;
+  if (gr>.02){ const q=c.createLinearGradient(s<0?w:-w,0,(s<0?w:-w)-s*70,0); q.addColorStop(0,css(plate,.5*gr)); q.addColorStop(1,css(plate,0)); c.fillStyle=q; c.fillRect(s<0?w:-w-70,-h+2,70,PH-4); }
+  c.fillStyle=css(mix(WHITE,plate,gr)); c.beginPath(); c.roundRect(ex,-h+2,6,PH-4,3); c.fill();
+  for (const yy of [-h+17,h-17]){ c.fillStyle='#4b4e59'; c.beginPath(); c.arc(-s*-2,yy,6.5,0,7); c.fill(); c.fillStyle='#868996'; c.beginPath(); c.arc(-s*-2,yy,4.4,0,7); c.fill(); }
+  c.fillStyle='#1d1f29'; c.beginPath(); c.roundRect(s*2-8,-112,16,224,5); c.fill();
+  for (let k=0;k<12;k++){
+    const t=k/11, on=k<lit;
+    c.fillStyle=on?css(t<.5?mix([.16,.82,.95],[1,.84,.3],t*2):mix([1,.84,.3],[1,.27,.13],t*2-1)):'#2f313c';
+    c.beginPath(); c.roundRect(s*2-4.5,95-k*17.7,9,12.5,2); c.fill();
+  }
+  c.restore();
+}
+function rod(x1,x2,alpha){
+  const g=b.createLinearGradient(0,-11,0,11); g.addColorStop(0,'#5d606c'); g.addColorStop(.4,'#a6a9b6'); g.addColorStop(1,'#4a4c57');
+  b.globalAlpha=alpha; b.fillStyle=g; b.fillRect(Math.min(x1,x2),-11,Math.abs(x2-x1),22); b.globalAlpha=1;
+}
+function arc(c,r,a0,a1,w,col){ c.lineWidth=w; c.strokeStyle=col; c.beginPath(); c.arc(0,0,r,a0,a1); c.stroke(); }
+
+function draw(){
+  const S0=S, za=calm||clean?0:zoom; S*=1+.13*za;
+  const q=calm?0:shake, sx=rnd(-1,1)*q*9*S, sy=rnd(-1,1)*q*9*S, ox=OX+sx-fx*S*.2*za, oy=OY+sy-Math.min(0,fy)*S*.2*za;   // never slide up into the counter
+  const boom=phase==='burst', rebuild=boom?smooth(1.35,2.2,pt):1, h=boom?0:heat, col=heatCol(h);
+  const hot=smooth(.5,1,h);
+  const cr=boom?R0:R;
+  // back: glow, chamber, rods
+  b.setTransform(1,0,0,1,0,0); b.fillStyle='#000'; b.fillRect(0,0,back.width,back.height);
+  b.setTransform(S,0,0,S,ox,oy);
+  let g=b.createRadialGradient(0,0,cr*.8,0,0,cr*1.75);
+  g.addColorStop(0,css(mix([.1,.12,.2],[.5,.1,.04],hot),.55*rebuild+.1)); g.addColorStop(1,'rgba(0,0,0,0)');
+  b.fillStyle=g; b.fillRect(-cr*2,-cr*2,cr*4,cr*4);
+  g=b.createRadialGradient(0,0,0,0,0,cr);
+  const inner=mix([.105,.12,.2],[.2,.09,.14],hot), outer=mix([.075,.08,.125],[.15,.07,.1],hot);
+  g.addColorStop(0,css(inner)); g.addColorStop(1,css(outer));
+  b.globalAlpha=boom?smooth(.5,2,pt):1; b.fillStyle=g; b.beginPath(); b.arc(0,0,cr,0,7); b.fill(); b.globalAlpha=1;
+  const o=boom?REST+70*(1-rebuild):off;
+  if (!boom||pt>1.35) for (const s of [-1,1]) rod(s*cr,s*(o+PW-3),rebuild);
+  drawBalls(ox,oy);
+
+  // front: pistons, ring, sparks, counter
+  f.setTransform(1,0,0,1,0,0); f.clearRect(0,0,front.width,front.height);
+  if (flash>.01){ f.fillStyle=`rgba(255,240,215,${flash*(calm?.15:.42)})`; f.fillRect(0,0,front.width,front.height); }
+  f.setTransform(S,0,0,S,ox,oy);
+  if (flare){
+    const a=(1-flare.t/.22)*flare.p, big=smooth(6,60,slamGain);
+    f.globalCompositeOperation='lighter';
+    f.save(); f.scale(1,4.6); g=f.createRadialGradient(0,0,0,0,0,40+70*big);
+    g.addColorStop(0,css(mix(flare.c,WHITE,.35+.4*big),a)); g.addColorStop(.35,css(flare.c,a*.5)); g.addColorStop(1,css(flare.c,0));
+    f.fillStyle=g; f.beginPath(); f.arc(0,0,120,0,7); f.fill(); f.restore();
+    f.globalCompositeOperation='source-over';
+  }
+  for (const w of rings){ f.save(); f.translate(w.x,w.y); arc(f,16+(w.g||90)*w.t,0,7,w.w||2,css(w.c,.8*(1-w.t/.4))); f.restore(); }
+  if (!clean) for (const o of specials) drawSpecial(o);
+  const lit=boom||N<15?0:Math.ceil(N/MAX*12-.001);
+  if (boom) for (const p of tumble) if (Math.abs(p.x)<4000) piston(f,p.x,p.y,p.a,p.s,1,12);
+  if (!boom||pt>1.35) for (const s of [-1,1]) piston(f,s*(o+PW/2),0,0,s,rebuild,lit);
+
+  f.lineCap='butt';
+  if (!boom) {
+    f.globalCompositeOperation='lighter';
+    const gc=hot>.05?mix(col,RED,hot*.4):[.7,.75,1], ga=.34*(1+hot*.9), r0=R-46, r1=R+70, gg=f.createRadialGradient(0,0,r0,0,0,r1);
+    for (let k=0;k<=16;k++){ const d=r0+(r1-r0)*k/16-R, v=d<0?1+d/46:1-d/70; gg.addColorStop(k/16,css(gc,ga*v*v*v)); }
+    f.fillStyle=gg; f.beginPath(); f.arc(0,0,r1,0,7); f.arc(0,0,r0,7,0,true); f.fill();
+    f.globalCompositeOperation='source-over';
+    arc(f,R,0,7,5,css(col));
+    if (swell>0) arc(f,R,0,7,2.2,css([1,.85,.7],.5+.5*swell));
+  } else if (pt>1.35) {
+    const a=rebuild*Math.PI;
+    for (const s of [-Math.PI/2,Math.PI/2]){ arc(f,R0,s,s+a,16,'rgba(190,200,255,.12)'); arc(f,R0,s,s+a,5,'#fff'); }
+  }
+  if (bolts.length && !boom){
+    f.lineJoin='round';
+    for (const [w,c] of [[9,'rgba(255,190,90,.22)'],[2.6,'#fff3d8']]){ f.lineWidth=w; f.strokeStyle=c; f.beginPath();
+      for (const l of bolts) l.p.forEach((p,i)=>i?f.lineTo(...p):f.moveTo(...p)); f.stroke(); }
+  }
+  if (boom && pt<1.6) for (const s of shards){
+    f.save(); f.translate(s.x,s.y); f.rotate(s.a); f.lineCap='round'; const a=1-smooth(.7,1.6,pt);
+    f.strokeStyle=`rgba(255,170,70,${a*.3})`; f.lineWidth=13; f.beginPath(); f.moveTo(-s.l/2,0); f.quadraticCurveTo(0,-s.l*.06,s.l/2,0); f.stroke();
+    f.strokeStyle=`rgba(255,215,140,${a})`; f.lineWidth=5; f.stroke(); f.restore();
+  }
+  if (sparks.length){ f.lineCap='round'; f.globalCompositeOperation='lighter'; for (const o of sparks){ f.lineWidth=5*(1-o.t/o.d)+1; f.strokeStyle=css(o.c,1-o.t/o.d); f.beginPath(); f.moveTo(o.x,o.y); f.lineTo(o.x-o.vx*.03,o.y-o.vy*.03); f.stroke(); } f.globalCompositeOperation='source-over'; }
+  if (za>.02){ f.setTransform(1,0,0,1,0,0); const v=f.createRadialGradient(OX,OY,R*S*.7,OX,OY,R*S*1.7); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,`rgba(0,0,0,${.6*za})`); f.fillStyle=v; f.fillRect(0,0,front.width,front.height); }
+  S=S0;
+  if (!clean){ counter(boom); captions(); }
+}
+function drawSpecial(o){
+  const age=o.t, left=o.life-o.t, u=Math.min(1,age/.28), z=u<1?u*(1+.9*(1-u)):1, tl=(performance.now()/1000)%10;
+  if (left<1.3 && Math.sin(left*26)<-.2) return;
+  const c=SPARK[o.kind], q=.5+.5*Math.sin(tl*(o.kind==='bomb'?13:5));
+  f.save(); f.translate(o.x,o.y); f.scale(z,z);
+  let g=f.createRadialGradient(0,0,SR*.8,0,0,SR*2.1); g.addColorStop(0,css(c,.5+.3*q)); g.addColorStop(1,css(c,0)); f.fillStyle=g; f.beginPath(); f.arc(0,0,SR*2.1,0,7); f.fill();
+  f.fillStyle='rgba(0,0,0,.55)'; f.beginPath(); f.arc(0,0,SR+6,0,7); f.fill();
+  const ball=(a,b,d)=>{ g=f.createRadialGradient(-SR*.35,-SR*.4,SR*.08,0,0,SR*1.05); g.addColorStop(0,a); g.addColorStop(.45,b); g.addColorStop(1,d); f.fillStyle=g; f.beginPath(); f.arc(0,0,SR,0,7); f.fill(); };
+  if (o.kind==='gold'){
+    ball('#fffbe0','#ffc61f','#a55f00'); f.save(); f.rotate(o.spin); f.fillStyle='#fff7cf'; f.beginPath();
+    for (let k=0;k<10;k++){ const a=k*Math.PI/5-Math.PI/2, l=k%2?9:20; f.lineTo(Math.cos(a)*l,Math.sin(a)*l); } f.fill(); f.restore();
+  } else if (o.kind==='bomb'){
+    ball('#8a91a6','#2a2e3b','#0a0b10'); f.lineWidth=5; f.strokeStyle=css([1,.25,.2],.55+.45*q); f.beginPath(); f.arc(0,0,SR+2,0,7); f.stroke();
+    f.fillStyle='#5b6070'; f.save(); f.rotate(.6); f.fillRect(-9,-SR-9,18,12); f.restore();
+    f.strokeStyle='#d9b98a'; f.lineWidth=5; f.beginPath(); f.moveTo(20,-32); f.quadraticCurveTo(30,-54,46,-48); f.stroke();
+    f.fillStyle='#fff3b0'; f.beginPath(); f.arc(47,-48,6+5*q,0,7); f.fill(); f.fillStyle='rgba(255,140,40,.6)'; f.beginPath(); f.arc(47,-48,12+7*q,0,7); f.fill();
+    f.fillStyle='#ff4a3d'; f.font='900 40px Inter,system-ui,sans-serif'; f.textAlign='center'; f.textBaseline='middle'; f.fillText('!',0,2);
+  } else {
+    ball('#ffffff','#9fe0ff','#3a8fd0'); f.save(); f.rotate(o.spin*.5); f.strokeStyle='#fff'; f.lineWidth=4; f.lineCap='round'; f.beginPath();
+    for (let k=0;k<6;k++){ const a=k*Math.PI/3, x=Math.cos(a), y=Math.sin(a); f.moveTo(0,0); f.lineTo(x*22,y*22); f.moveTo(x*13-y*7,y*13+x*7); f.lineTo(x*17,y*17); f.lineTo(x*13+y*7,y*13-x*7); } f.stroke(); f.restore();
+  }
+  if (age<2.4 && mode==='tap'){ f.globalAlpha=1-smooth(1.9,2.4,age); 
+    const w=o.kind==='gold'?'catch':'avoid', y=o.y>250?-62:62; press(stamp('label-'+o.kind,w,{size:40,line:11,fill:css(c)}),y); }
+  f.restore();
+}
+function counter(boom){
+  f.setTransform(S,0,0,S,OX,OY); f.textAlign='center'; f.textBaseline='alphabetic';
+  const over=boom&&pt<1.35, full=N>=MAX&&!boom, n=over?10000:boom?1:N;
+  const a=over?1-smooth(.85,1.25,pt):boom?smooth(1.45,2.1,pt):1;
+  const c=over?[1,.27,.2]:full?mix([1,.56,.25],WHITE,Math.round(pop*5)/5):[.92,.925,.965];
+  f.save(); f.globalAlpha=a; f.translate(0,-682); const z=1+pop*.09+(over?flash*.12:0); f.scale(z,z);
+  press(stamp('counter',n.toLocaleString('en-US'),{size:142,weight:700,fill:css(c),glow:css(c,.5),blur:full||over?46:24,base:'alphabetic'}),50); f.restore();
+  f.save(); f.globalAlpha=a*(full&&phase!=='freeze'&&Math.sin(pt*14)<0?.45:1);
+  f.font='700 42px Inter,system-ui,sans-serif'; f.letterSpacing='4px';
+  const h=boom&&!over?0:heat; f.fillStyle=css(h<.55&&!over?[.5,.51,.565]:heatCol(over?1:Math.max(.72,h)));
+  f.fillText('MAX 9,999',2,-552); f.restore();
+}
+
+function captions(){
+  f.setTransform(S,0,0,S,OX,OY); f.lineJoin='round'; f.textAlign='center'; f.textBaseline='middle';
+  if (mode==='tap' && combo>1 && phase!=='burst' && !over){
+    f.save(); f.translate(425,-455); f.rotate(.1); const z=1+badge*.7; f.scale(z,z);
+    press(stamp('combo','x'+mult(),{size:92,line:16,fill:['#ffd43b','#ffd43b','#ff9a2e','#ff4d5e'][mult()-1]}));
+    const left=closing||N>=MAX?1:clamp(1-(ct-.4)/(patience()-.4),0,1); f.fillStyle='rgba(255,255,255,.2)'; f.fillRect(-55,56,110,9); f.fillStyle=left<.3?'#ff4d5e':'#fff'; f.fillRect(-55,56,110*left,9); f.restore();
+  }
+}
+
+// ---------- Score card and result ----------
+let cardId=0;
+function makeCard(){
+  const keep=[shake,flash], c=document.createElement('canvas'), x=c.getContext('2d'); c.width=1080; c.height=1350;
+  for (const k of [back,glc,front]){ k.width=1080; k.height=1350; }
+  S=.84; OX=540; OY=745; shake=flash=0; clean=true; draw(); clean=false;
+  for (const k of [back,glc,front]) x.drawImage(k,0,0);
+  [shake,flash]=keep; resize();
+  for (const [y0,y1] of [[0,400],[1350,1030]]){ const g=x.createLinearGradient(0,y0,0,y1); g.addColorStop(0,'#000'); g.addColorStop(.6,'rgba(0,0,0,.82)'); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,Math.min(y0,y1),1080,Math.abs(y1-y0)); }
+  const t=(s,y,font,col)=>{ x.font=font+' Inter,system-ui,sans-serif'; x.fillStyle=col; x.fillText(s,540,y); }; x.textAlign='center';
+  t('I broke the ring in',108,'600 52px','#e8eaf2'); t(slams+' slams',262,'900 168px','#ffd43b'); t('in '+run.toFixed(1)+' seconds',330,'600 46px','#e8eaf2');
+  t('Can you beat me?',1228,'900 84px','#fff'); t('Max 9,999'+(location.protocol==='https:'?'  ·  '+location.host:''),1296,'600 36px','#aab0c0');
+  const id=++cardId; c.toBlob(b=>{ if (!b||id!==cardId) return; cardBlob=b; if (cardURL) URL.revokeObjectURL(cardURL); $('card').src=cardURL=URL.createObjectURL(b); },'image/png');
+}
+const RANKS=[[10,'Certified ring breaker'],[12,'Absolute menace'],[16,'Main character energy'],[25,'Solid slammer'],[1e9,'NPC slammer']];
+let lastScore=0, lastTime=0;
+function finish(){
+  over=true; lastScore=slams; lastTime=+run.toFixed(1); const record=!best||slams<best||slams===best&&lastTime<bestTime;
+  if (record){ best=slams; bestTime=lastTime; save('best',best); save('time',bestTime); }
+  $('score').textContent=`${slams} slams in ${lastTime}s`;
+  $('best').textContent=RANKS.find(k=>slams<=k[0])[1]+' · '+(record?'New best!':`Best: ${best} in ${bestTime}s`);
+  $('share').textContent=canShare()?'Share':'Save picture';
+  $('result').hidden=false; $('replay').focus({preventScroll:true}); if (record) sfx.win();
+}
+const challenge=()=>`I broke the ring in ${lastScore} slams and ${lastTime}s 💥 Can you beat me?`+(location.protocol==='https:'?' '+location.origin+location.pathname:'');
+const cardFile=()=>new File([cardBlob],`max-9999-${lastScore}-slams.png`,{type:'image/png'});
+function canShare(){ try { return !!(cardBlob && matchMedia('(pointer: coarse)').matches && navigator.canShare?.({files:[cardFile()]})); } catch { return false; } }
+
+// ---------- Sound (made in code) ----------
+const sfx=(()=>{
+  let ac,out,wet,noise,drive,crowdG,crowdF,rise=[],on=load('sound','1')==='1',last=0,test=false;
+  const note=i=>220*Math.pow(2,([0,2,4,7,9][i%5]+12*Math.floor(i/5))/12);      // happy five-note scale
+  const level=()=>Math.round(Math.log(N)/Math.log(MAX)*11);                    // climbs with the count
+  function init(ctx){
+    ac=ctx||new (window.AudioContext||window.webkitAudioContext)(); test=!!ctx;
+    const comp=ac.createDynamicsCompressor(), end=ac.createWaveShaper(), curve=new Float32Array(2049);
+    comp.threshold.value=-16; comp.ratio.value=8; comp.attack.value=.002; comp.release.value=.14;
+    for (let i=0;i<2049;i++){ const v=i/1024-1; curve[i]=Math.tanh(v*1.25)*.94; } end.curve=curve;          // soft limit, never harsh
+    out=ac.createGain(); out.gain.value=on||test?.75:0; out.connect(comp); comp.connect(end); end.connect(ac.destination);
+    noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate); const d=noise.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    const len=ac.sampleRate*1.9|0, room=ac.createBuffer(2,len,ac.sampleRate);
+    for (let c=0;c<2;c++){ const q=room.getChannelData(c); let lp=0; for (let i=0;i<len;i++){ lp+=((Math.random()*2-1)-lp)*.35; q[i]=lp*Math.pow(1-i/len,3.2); } }
+    const verb=ac.createConvolver(); verb.buffer=room; wet=ac.createGain(); wet.gain.value=.5; wet.connect(verb).connect(out);
+    drive=ac.createWaveShaper(); const k=new Float32Array(1025); for (let i=0;i<1025;i++) k[i]=Math.tanh((i/512-1)*3.2); drive.curve=k; drive.connect(out);
+    const s=ac.createBufferSource(); s.buffer=noise; s.loop=true; crowdF=ac.createBiquadFilter(); crowdF.type='bandpass'; crowdF.frequency.value=900; crowdF.Q.value=.7;
+    crowdG=ac.createGain(); crowdG.gain.value=0; s.connect(crowdF).connect(crowdG).connect(out); s.start();
+  }
+  const ok=()=>on&&ac&&(test||ac.state==='running');
+  // One tone. o: type, at (delay), to (drive the signal harder), room (echo amount), pan
+  function tone(fr,to,dur,vol,o={}){
+    const t=ac.currentTime+(o.at||0), osc=ac.createOscillator(), g=ac.createGain(); osc.type=o.type||'sine';
+    osc.frequency.setValueAtTime(fr,t); if (to!==fr) osc.frequency.exponentialRampToValueAtTime(to,t+(o.slide||dur*.6));
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.004); g.gain.exponentialRampToValueAtTime(.0004,t+dur);
+    let tail=osc.connect(g); if (o.pan){ const p=ac.createStereoPanner(); p.pan.value=o.pan; tail=g.connect(p); }
+    tail.connect(o.hard?drive:out); if (o.room){ const w=ac.createGain(); w.gain.value=o.room; tail.connect(w).connect(wet); }
+    osc.start(t); osc.stop(t+dur+.02);
+  }
+  function hiss(dur,vol,fr,o={}){
+    const t=ac.currentTime+(o.at||0), s=ac.createBufferSource(), g=ac.createGain(), l=ac.createBiquadFilter(); s.buffer=noise; s.loop=true; l.type=o.type||'lowpass';
+    l.frequency.setValueAtTime(fr,t); l.frequency.exponentialRampToValueAtTime(o.to||fr,t+dur);
+    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0004,t+dur); s.connect(l).connect(g).connect(out);
+    if (o.room){ const w=ac.createGain(); w.gain.value=o.room; g.connect(w).connect(wet); }
+    s.start(t,Math.random()*1.5); s.stop(t+dur);
+  }
+  return {
+    get on(){return on}, get live(){return !!ok()},
+    set(v){ on=v; save('sound',v?1:0); if (v&&!ac) init(); if (v) ac.resume(); if (ac) out.gain.setTargetAtTime(v?.75:0,ac.currentTime,.01); },
+    unlock(){ if (on && !(ac&&ac.state==='running')){ if (!ac) init(); ac.resume(); } },
+    sleep(v){ if (ac&&!test) v?ac.suspend():on&&ac.resume(); },
+    preview(ctx){ on=true; init(ctx); },
+    slam(gain){ if (!ok()) return; const p=N/MAX;
+      tone(165,37,.42+.3*p,.95,{slide:.13}); tone(92,40,.24,.34,{hard:true,slide:.1}); hiss(.035,.6,4200,{type:'highpass'}); hiss(.16+.3*p,.3+.3*p,2400,{to:180,room:.25});
+      [523,1187,1733,2411].forEach((fr,i)=>tone(fr,fr*.985,.2-.03*i,.05,{type:'triangle',room:.35}));
+      if (!gain) return;
+      const m=Math.min(10,1+Math.ceil(Math.log2(gain+1)*1.25)), L=level();
+      for (let k=0;k<m;k++){ const fr=note(L+k); tone(fr*.62,fr*1.25,.13,.2,{at:.035+k*.034,slide:.045,pan:rnd(-.7,.7),room:.22}); }
+    },
+    miss(){ if (!ok()) return; [233,220,208,185].forEach((fr,i)=>tone(fr,i===3?fr*.8:fr*.985,i===3?.5:.15,.1,{type:'sawtooth',at:.14+i*.15,room:.2})); },
+    combo(c){ if (!ok()) return; for (let k=0;k<4;k++){ const fr=note(8+c+k*2); tone(fr,fr,.22,.1,{type:'triangle',at:.16+k*.055,room:.5}); } },
+    win(){ if (!ok()) return; [10,12,13,15,18].forEach((n,k)=>{ const fr=note(n); tone(fr,fr,k===4?.9:.25,.13,{type:'triangle',at:k*.1,room:.6}); tone(fr/2,fr/2,.3,.07,{type:'square',at:k*.1}); }); },
+    pop(){ if (!ok()) return; tone(170,62,.5,.32,{at:.05,slide:.1,room:.7}); tone(900,1500,.07,.05,{type:'triangle',at:.04}); },
+    slow(){ if (!ok()) return; tone(520,58,.9,.2,{slide:.75,room:.5}); tone(261,29,.95,.26,{type:'triangle',slide:.8}); hiss(.8,.12,3500,{to:140,room:.4}); },
+    spawn(k){ if (!ok()) return; const n=k==='gold'?[15,17]:k==='bomb'?[3,1]:[14,11]; n.forEach((v,i)=>{ const fr=note(v); tone(fr,fr,.16,.08,{type:k==='bomb'?'square':'triangle',at:i*.09,room:.4}); }); },
+    gold(){ if (!ok()) return; for (let k=0;k<12;k++){ const fr=note(10+k); tone(fr,fr,.3,.1,{type:'triangle',at:.05+k*.04,pan:(k%2?1:-1)*.5,room:.6}); } },
+    bomb(){ if (!ok()) return; tone(110,24,1.1,.9,{slide:.5}); tone(70,30,.7,.4,{hard:true,slide:.4}); hiss(1.1,.8,5200,{to:140,room:.4}); },
+    ice(){ if (!ok()) return; for (let k=0;k<9;k++){ const fr=rnd(2200,5200); tone(fr,fr*.97,.22,.05,{at:k*.03+Math.random()*.03,pan:rnd(-.8,.8),room:.7}); } hiss(.5,.18,6500,{type:'highpass',room:.5}); },
+    beat(p){ if (!ok()) return; tone(74,44,.2,.5+.35*p,{slide:.09}); tone(62,38,.2,.36+.3*p,{slide:.09,at:.17-.05*p}); },
+    crowd(h){ if (!ok()) return; const t=ac.currentTime;
+      const busy=N>60?Math.min(1,h/2600)*.09+Math.min(.04,N/MAX*.04):0; crowdG.gain.setTargetAtTime(busy,t,.05); crowdF.frequency.setTargetAtTime(700+1500*N/MAX,t,.1);
+      if (h&&N<140&&t-last>.05){ last=t; const fr=note(level()+7+(Math.random()*5|0)); tone(fr,fr,.12,.04,{pan:rnd(-.8,.8),room:.3}); } },
+    riser(){ if (!ok()) return; const t=ac.currentTime; rise=[];
+      for (const fr of [110,164.8,220,221.6]){ const o=ac.createOscillator(),g=ac.createGain(); o.type='sawtooth'; o.frequency.setValueAtTime(fr,t); o.frequency.exponentialRampToValueAtTime(fr*4,t+1.15);
+        g.gain.setValueAtTime(.001,t); g.gain.exponentialRampToValueAtTime(.085,t+1.1); o.connect(g).connect(out); o.start(); o.stop(t+1.3); rise.push(g); }
+      const s=ac.createBufferSource(),g=ac.createGain(),l=ac.createBiquadFilter(); s.buffer=noise; l.type='bandpass'; l.frequency.setValueAtTime(500,t); l.frequency.exponentialRampToValueAtTime(7000,t+1.15);
+      g.gain.setValueAtTime(.01,t); g.gain.exponentialRampToValueAtTime(.35,t+1.1); s.connect(l).connect(g).connect(out); s.start(); s.stop(t+1.3); rise.push(g); },
+    stop(){ if (!ac) return; const t=ac.currentTime; crowdG.gain.cancelScheduledValues(t); crowdG.gain.setValueAtTime(0,t);
+      for (const g of rise){ g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0,t); } if (ok()&&phase==='freeze') tone(1760,1760,.34,.045); },
+    boom(){ if (!ok()) return; tone(125,23,2.3,1,{slide:.8}); tone(58,27,1.5,.5,{hard:true,slide:.7}); hiss(2.6,.95,7500,{to:110,room:.5}); hiss(.09,.9,2500,{type:'highpass'});
+      for (let k=0;k<16;k++) hiss(.03,rnd(.06,.22),rnd(1500,5000),{type:'bandpass',at:.12+Math.random()*1.1,room:.2});           // falling pieces
+      for (let k=0;k<14;k++){ const fr=note(12+(Math.random()*9|0)); tone(fr,fr,.35,.035,{at:.5+k*.1,pan:rnd(-.9,.9),room:.7}); } }
+  };
+})();
+
+// ---------- Controls ----------
+function hint(){ if (!gl) return;
+  $('hint').textContent = mode==='auto' ? (sfx.on&&!sfx.live?'Tap anywhere for sound':'')
+    : N>=MAX ? 'One more. Break it!' : slams ? `Slams ${slams}`+(best?` · Best ${best}`:'') : best ? `Beat your best: ${best} slams` : 'Slam when the plates glow green'; }
+function setMode(m){ mode=m; want=false; $('auto').setAttribute('aria-pressed',m==='auto'); $('tap').setAttribute('aria-pressed',m==='tap'); start(); }
+function hit(){ if (mode==='tap' && phase==='run' && !over) want=true; }
+$('auto').onclick=()=>setMode('auto');
+$('tap').onclick=()=>setMode('tap');
+$('again').onclick=()=>{ hideClip(); sfx.stop(); start(); };
+const showSound=()=>$('sound').setAttribute('aria-pressed',sfx.on);
+$('sound').onclick=()=>{ sfx.set(!sfx.live); showSound(); setTimeout(hint,80); const v=$('clip').firstChild; if (v?.pause) v.muted=!sfx.live; }; showSound();
+for (const ev of ['pointerdown','pointerup','keydown']) addEventListener(ev,e=>{ if (!sfx.live && !e.target.closest?.('#sound')){ sfx.unlock(); setTimeout(hint,120); } });
+document.addEventListener('visibilitychange',()=>sfx.sleep(document.hidden));
+$('replay').onclick=()=>{ hideClip(); start(); };
+$('share').onclick=async()=>{
+  if (!cardBlob) return;
+  if (canShare()){ try { await navigator.share({files:[cardFile()],text:challenge()}); } catch {} return; }
+  const a=document.createElement('a'); a.href=cardURL; a.download=cardFile().name; a.click(); note('share','Saved');
+};
+$('copy').onclick=async()=>{ let done=true; try { await navigator.clipboard.writeText(challenge()); } catch { done=false; } note('copy',done?'Copied':'Copy failed'); };
+function note(id,text){ const b=$(id), was=b.dataset.was||(b.dataset.was=b.textContent); b.textContent=text; setTimeout(()=>{ b.textContent=was; delete b.dataset.was; },1400); }
+addEventListener('pointerdown',e=>{ if (!e.target.closest?.('button,#result,#memes')) hit(); });
+addEventListener('keydown',e=>{ if (e.code==='Space' && mode==='tap' && !over && !menu){ e.preventDefault(); if (!e.repeat) hit(); } });
+addEventListener('keyup',e=>{ if (e.code==='Space' && mode==='tap' && !over && !menu) e.preventDefault(); });
+
+// ---------- Your own memes: kept in this browser, shown beside the ring ----------
+const ROWS=[['miss','Missed or weak slam'],['good','Great slam'],['gold','Caught the gold ball'],['bomb','Hit the bomb or ice'],['burst','Ring breaks']];
+const GROUP={miss:'miss',near:'miss',weak:'miss',slow:'miss',goldgone:'miss',good:'good',dodge:'good',gold:'gold',bomb:'bomb',ice:'bomb',burst:'burst'};
+const SHOW=6;                         // longest a clip plays, in seconds
+let clips=[], lastClip=null, clipTimer=0, clipSide=1, menu=false;
+const dbase=new Promise(res=>{ try { const q=indexedDB.open('max9999',1); q.onupgradeneeded=()=>q.result.createObjectStore('memes',{keyPath:'id',autoIncrement:true}); q.onsuccess=()=>res(q.result); q.onerror=()=>res(null); } catch { res(null); } });
+const shelf=async(kind,fn)=>{ const d=await dbase; if (!d) return null; return new Promise((res,rej)=>{ const t=d.transaction('memes',kind), q=fn(t.objectStore('memes')); t.oncomplete=()=>res(q.result); t.onerror=t.onabort=()=>rej(t.error); }); };
+const isVideo=c=>c.blob.type.startsWith('video');
+const media=c=>{ const e=document.createElement(isVideo(c)?'video':'img'); if (isVideo(c)){ e.playsInline=true; e.preload='auto'; } e.src=c.url; return e; };
+const preload=c=>{ c.el=media(c); c.el.load?.(); return c; };      // loaded in advance, so a clip starts at once
+function measure(c){                  // reads the shape, and rejects files this browser can't show
+  return new Promise((res,rej)=>{ const e=media(c), done=(w,h)=>w&&h?res(w/h):rej(); setTimeout(rej,8000); e.onerror=rej;
+    if (isVideo(c)){ e.muted=true; e.onloadeddata=()=>done(e.videoWidth,e.videoHeight); } else e.onload=()=>done(e.naturalWidth,e.naturalHeight); });
+}
+function hideClip(){ clearTimeout(clipTimer); const b=$('clip'), v=b.firstChild; if (v?.pause) v.pause(); b.hidden=true; b.replaceChildren(); }
+function clip(what){                  // true when one of your memes was shown
+  const list=clips.filter(c=>c.group===GROUP[what]), box=$('clip');
+  if (!list.length || menu || !box.hidden && !/^(gold|bomb|burst)$/.test(what)) return false;
+  const fresh=list.filter(c=>c!==lastClip), from=fresh.length?fresh:list, c=lastClip=from[Math.random()*from.length|0];
+  hideClip(); const e=c.el, s=S/D, cx=OX/D, cy=OY/D, side=cx-470*s-28, below=innerHeight-76-(cy+462*s)-22, above=cy-760*s-12;
+  let w,h,x,y;                        // beside the ring if there is room, otherwise in the bigger gap above or below it
+  if (side>150){ w=Math.min(side,innerHeight*.62*c.shape,460); h=w/c.shape; clipSide=-clipSide; x=cx+clipSide*(470*s+14+w/2); y=cy; }
+  else { h=Math.max(120,Math.min(260,Math.max(below,above))); w=Math.min(h*c.shape,innerWidth-24); h=w/c.shape; x=innerWidth/2; y=above>below?Math.max(8+h/2,(cy-760*s)/2):cy+462*s+14+h/2; }
+  Object.assign(box.style,{width:w+'px',height:h+'px',left:x-w/2+'px',top:y-h/2+'px'});
+  box.append(e); box.hidden=false; box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+  if (isVideo(c)){ e.currentTime=0; e.muted=!sfx.live; e.onended=hideClip; e.play().catch(()=>{ e.muted=true; e.play().catch(hideClip); }); } else sfx.pop();
+  clipTimer=setTimeout(hideClip,isVideo(c)?SHOW*1000:c.blob.type==='image/gif'?3000:1900); return true;
+}
+function showRows(){
+  $('rows').replaceChildren(...ROWS.map(([g,label])=>{
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML='<header><span></span><label class="add">Add<input type="file" accept="video/*,image/*" multiple></label></header><div class="thumbs"></div>';
+    row.querySelector('span').textContent=label; const input=row.querySelector('input'); input.setAttribute('aria-label','Add memes for: '+label); input.dataset.group=g; input.onchange=()=>addMemes(g,[...input.files]);
+    for (const c of clips.filter(c=>c.group===g)){ const b=document.createElement('button'), m=media(c), x=document.createElement('b'); b.className='thumb'; b.title='Remove'; b.setAttribute('aria-label','Remove this meme'); m.muted=true; x.textContent='×'; b.append(m,x);
+      b.onclick=()=>{ clips=clips.filter(k=>k!==c); URL.revokeObjectURL(c.url); shelf('readwrite',o=>o.delete(c.id)).catch(()=>{}); showRows(); }; row.querySelector('.thumbs').append(b); }
+    return row; }));
+}
+async function addMemes(group,files){
+  const bad=[]; let kept=true; $('memenote').textContent='Adding…';
+  for (const f of files){
+    const c={group,blob:f,url:URL.createObjectURL(f)};
+    try { if (!/^(video|image)\//.test(f.type) || f.size>60e6) throw 0; c.shape=clamp(await measure(c),.4,2.6); } catch { bad.push(f.name); URL.revokeObjectURL(c.url); continue; }
+    try { const id=await shelf('readwrite',o=>o.add({group,blob:f,shape:c.shape})); if (id==null) kept=false; else c.id=id; } catch { kept=false; }
+    clips.push(preload(c));
+  }
+  $('memenote').textContent=bad.length?`Couldn't use ${bad.join(', ')}. Try an MP4 under 60 MB.`:kept?'':'Added, but this browser will forget them when you close it.'; showRows();
+}
+shelf('readonly',o=>o.getAll()).then(all=>{ clips=[...(all||[]).map(c=>preload({...c,url:URL.createObjectURL(c.blob)})),...clips]; if (menu) showRows(); }).catch(()=>{});
+$('memebtn').onclick=()=>{ hideClip(); sfx.stop(); want=false; menu=true; $('memenote').textContent=''; showRows(); $('memes').showModal(); };
+$('memesdone').onclick=()=>$('memes').close();
+$('memes').onclose=()=>{ menu=false; };
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) hideClip(); });
+
+// ---------- Install as an app ----------
+let installer=null;
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installer=e; $('install').hidden=false; });
+addEventListener('appinstalled',()=>{ $('install').hidden=true; });
+$('install').onclick=()=>{ installer?.prompt(); installer=null; $('install').hidden=true; };
+if (location.protocol==='https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// ---------- Loop ----------
+let then=0;
+function frame(now){
+  const dt=clamp((now-then)/1000,0,1/30); then=now;
+  if (dt && !menu) update(dt);
+  draw(); requestAnimationFrame(frame);
+}
+start(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
