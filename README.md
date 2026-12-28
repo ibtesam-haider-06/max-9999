@@ -1,4 +1,10 @@
-# Max 9,999
+# Max 9,999 Physics Game
+
+| Name | Enrollment |
+|---|---|
+| Ibtesam Haider Cheema | 02-136232-020 |
+
+BS Artificial Intelligence, Bahria University Karachi Campus · **[Project report (PDF)](<Max 9,999 Physics Game - Ibtesam Haider Cheema - 02-136232-020.pdf>)**
 
 A physics toy and game for the browser. Two steel pistons slam together inside a
 glowing ring, and every ball they catch splits into three, from 1 ball up to
